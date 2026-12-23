@@ -2,6 +2,7 @@
 
 package dev.zolive.zviewer.ui
 
+import dev.zolive.zviewer.data.TagParser
 import android.content.ActivityNotFoundException
 import android.graphics.Bitmap
 import android.net.Uri
@@ -559,6 +560,12 @@ private fun LibraryScreen(state: LibraryState, model: LibraryViewModel, active: 
     val contentInset = 24.dp
     val actionInset = contentInset - 12.dp
     val catalog = rememberCatalog()
+    val filters = catalog.filters
+    val tags = remember(state.books, catalog.rules) {
+        val parser = TagParser(catalog.rules)
+        state.books.associate { it.id to parser.parse(it.title) }
+    }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
     val gridPadding = 20.dp
     val gridSpacing = 12.dp
     val window = LocalWindowInfo.current.containerSize
@@ -594,6 +601,7 @@ private fun LibraryScreen(state: LibraryState, model: LibraryViewModel, active: 
     }
     Box(Modifier.fillMaxSize()) {
         LibraryScaffold(
+            obscured = showFilters,
             useRail = useRail,
             topBar = {
                 // 顶栏默认标题 / 操作区边距为 16 / 4 dp；图标在 48 dp 点击区内各留 12 dp。
@@ -658,7 +666,7 @@ private fun LibraryScreen(state: LibraryState, model: LibraryViewModel, active: 
                     var sortMenu by remember { mutableStateOf(false) }
                     val filterOptions = libraryFilterOptions(tab)
                     val selectedFilter = LibraryFilter.entries[filterIndex].forTab(tab)
-                    val books = remember(state.books, state.favorites, state.progress, tab, query, selectedFilter, sort) {
+                    val books = remember(state.books, state.favorites, state.progress, tab, query, selectedFilter, sort, filters, tags, catalog.ratings) {
                         state.books.filter { book ->
                             val progress = state.progress[book.id] ?: ReadingProgress()
                             val matchesTab = when (tab) {
@@ -672,7 +680,7 @@ private fun LibraryScreen(state: LibraryState, model: LibraryViewModel, active: 
                                 LibraryFilter.Unread -> progress.updated == 0L
                                 LibraryFilter.Read -> progress.total > 0 && progress.fraction >= 1f
                             }
-                            matchesTab && matchesFilter && book.title.contains(query, ignoreCase = true)
+                            matchesTab && matchesFilter && filters.accepts(catalog.ratings[book.id], tags.getValue(book.id)) && book.title.contains(query, ignoreCase = true)
                         }.let { filtered ->
                             when {
                                 tab == LibraryTab.Recent || sort == 2 -> filtered.sortedByDescending { state.progress[it.id]?.updated ?: 0 }
@@ -706,6 +714,7 @@ private fun LibraryScreen(state: LibraryState, model: LibraryViewModel, active: 
                                         Text(pluralStringResource(R.plurals.comic_count, books.size, books.size), Modifier.padding(top = 5.dp),
                                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
+                                    FilterButton(filters.active) { showFilters = true }
                                     LibraryActionIconButton(LibraryActionIcon.Refresh, enabled = !state.scanning, active = active) {
                                         changeFavoriteManagement(false)
                                         model.refresh()
@@ -797,18 +806,20 @@ private fun LibraryScreen(state: LibraryState, model: LibraryViewModel, active: 
                 }
             }
         }
+        FilterPanel(showFilters, catalog, tags) { showFilters = false }
     }
 }
 
 @Composable
 private fun LibraryScaffold(
+    obscured: Boolean,
     useRail: Boolean,
     topBar: @Composable () -> Unit,
     navigation: @Composable () -> Unit,
     floatingActionButton: @Composable () -> Unit,
     content: @Composable BoxWithConstraintsScope.() -> Unit,
 ) {
-    Row(Modifier.fillMaxSize()) {
+    Row(Modifier.fillMaxSize().then(if (obscured) Modifier.clearAndSetSemantics {} else Modifier)) {
         if (useRail) navigation()
         val modifier = Modifier.weight(1f)
         Scaffold(

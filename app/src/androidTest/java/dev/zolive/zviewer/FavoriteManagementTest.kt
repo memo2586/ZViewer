@@ -59,6 +59,56 @@ class FavoriteManagementTest {
         rule.onNodeWithContentDescription("刷新书库").assertIsEnabled()
     }
 
+    @Test fun ratingAndFilterSurviveReopening() {
+        launch()
+        fun click(label: String) = rule.onNodeWithContentDescription(label).performClick()
+        click("为《${book.title}》评分，未评分")
+        click("评为 4 分")
+        click("打开评分和标签筛选")
+        click("允许包含未评分作品")
+        click("关闭筛选")
+        val saved = dev.zolive.zviewer.ui.Catalog(context.getSharedPreferences("catalog", 0))
+        assertEquals(4, saved.ratings[book.id])
+        assertFalse(saved.filters.unrated)
+        click("打开评分和标签筛选")
+        rule.onNodeWithContentDescription("允许包含未评分作品").assertIsNotSelected()
+        click("清除所有筛选")
+        click("关闭筛选")
+        click("为《${book.title}》评分，4 分")
+        rule.onNodeWithText("清除评分").performClick()
+    }
+
+    @Test fun resizeKeepsActivityAndExpandedRules() {
+        launch()
+        lateinit var initial: MainActivity
+        scenario.onActivity { initial = it }
+        fun click(label: String) = rule.onNodeWithContentDescription(label).performClick()
+        click("打开评分和标签筛选")
+        rule.onNodeWithText("识别规则").performClick()
+        val inputs = rule.onAllNodes(hasSetTextAction())
+        inputs[0].performTextInput("作者")
+        inputs[1].performTextInput("[")
+        inputs[2].performTextInput("]")
+        rule.onNodeWithText("添加").performClick()
+        rule.onNodeWithText("完成").performClick()
+        rule.onNodeWithText("作者").performScrollTo().performClick()
+        click("关闭筛选")
+        click("打开评分和标签筛选")
+        rule.onNodeWithText("尚未识别到标签").assertExists()
+        val original = initial.resources.configuration.orientation
+        val landscape = android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        scenario.onActivity { it.requestedOrientation = if (original == landscape)
+            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+        rule.waitUntil(10000) { initial.resources.configuration.orientation != original }
+        scenario.onActivity { assertSame(initial, it) }
+        rule.onNodeWithText("尚未识别到标签").assertExists()
+        rule.onNodeWithText("识别规则").performClick()
+        click("删除作者规则")
+        rule.onNodeWithText("完成").performClick()
+        click("关闭筛选")
+        scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+    }
+
     private fun selectTab(title: String) {
         rule.onNode(hasText(title) and hasClickAction()).performClick()
     }
