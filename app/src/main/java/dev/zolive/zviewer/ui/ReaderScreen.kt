@@ -3,6 +3,8 @@
 package dev.zolive.zviewer.ui
 
 import android.graphics.Bitmap
+import dev.zolive.zviewer.reader.Spreads
+import kotlinx.coroutines.ensureActive
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.view.WindowManager
@@ -188,24 +190,54 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
         val window = LocalWindowInfo.current.containerSize
         IntSize(window.width.coerceAtLeast(1), window.height.coerceAtLeast(1))
     }
-    val groups = remember(session, settings.loopMode, continuous) {
+    val fitScreen = if (continuous) settings.continuousImageFitScreen else settings.pagedImageFit == PagedImageFit.Screen
+    var aspects by remember(session) { mutableStateOf<FloatArray?>(null) }
+    LaunchedEffect(session, fitScreen) {
+        if (fitScreen && aspects == null) {
+            aspects = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val sizes = FloatArray(session.pages.size)
+                for (i in sizes.indices) {
+                    ensureActive()
+                    sizes[i] = try { repository.aspect(session, i) ?: 0f }
+                    catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                    catch (_: Exception) { 0f }
+                }
+                sizes
+            }
+        }
+    }
+    val singlePages = remember(session) { Spreads(IntArray(session.pages.size) { 1 }, 1) }
+    val spreads = remember(session, viewport, fitScreen, aspects) {
+        if (!fitScreen || aspects == null) return@remember singlePages
+        val widths = IntArray(session.pages.size) {
+            val aspect = aspects?.get(it) ?: 0f
+            if (fitScreen && aspect > 0f) (aspect * viewport.height).roundToInt().coerceIn(1, viewport.width)
+            else viewport.width
+        }
+        Spreads(widths, viewport.width).takeIf { it.count < widths.size } ?: singlePages
+    }
+    val previewGroups = remember(session, settings.loopMode, continuous) {
         if (continuous && mixedBook) ReaderPageGroups(session.pages.map(PageSource::isVideo), settings.loopMode) else null
+    }
+    val groups = remember(previewGroups, spreads) {
+        if (previewGroups == null) null else ReaderPageGroups(
+            List(spreads.count) { session.pages[spreads.first(it)].isVideo }, settings.loopMode)
     }
     val pagerReading = settings.paged || videoBook
     val pagePaging = remember(session.pages.size, settings.loopMode) { ReaderPaging(session.pages.size, settings.loopMode) }
-    val paging = remember(pagePaging, groups) { groups?.let { ReaderPaging(it.size, settings.loopMode) } ?: pagePaging }
-    fun panelOf(page: Int) = groups?.groupAt(page) ?: page
+    val paging = remember(pagePaging, groups, spreads) { ReaderPaging(groups?.size ?: spreads.count, settings.loopMode) }
+    fun panelOf(page: Int) = groups?.groupAt(spreads.row(page)) ?: spreads.row(page)
     fun pageAt(item: Int, offset: Int = 0): Int {
         val panel = paging.pageAt(item)
-        return groups?.pageAt(panel, offset) ?: panel
+        return spreads.first(groups?.pageAt(panel, offset) ?: panel)
     }
     fun mediaItem(item: Int, index: Int) = ReaderMediaItem(index,
-        if (paging.looping) paging.cycleAt(item) + (groups?.cycleOffsetOf(index) ?: 0) else 0)
+        if (paging.looping) paging.cycleAt(item) + (groups?.cycleOffsetOf(spreads.row(index)) ?: 0) else 0)
     var currentCycle by rememberSaveable(session.book.id) { mutableIntStateOf(0) }
     var zoomItem by remember(session, paging, pagerReading, verticalReading, reverseReading) { mutableStateOf<ReaderItem?>(null) }
-    val listState = key(pagePaging, pagerReading) { rememberLazyListState(pagePaging.itemInCycle(currentPage, currentCycle)) }
+    val listState = key(paging, pagerReading) { rememberLazyListState(paging.itemInCycle(panelOf(currentPage), currentCycle)) }
     val currentPagerItem = paging.itemInCycle(
-        panelOf(currentPage), currentCycle - (groups?.cycleOffsetOf(currentPage) ?: 0),
+        panelOf(currentPage), currentCycle - (groups?.cycleOffsetOf(spreads.row(currentPage)) ?: 0),
     )
     val pagerState = rememberPagerState(initialPage = currentPagerItem) { paging.itemCount }
     var positionedPaging by remember { mutableStateOf(paging) }
@@ -273,13 +305,13 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
         val last = visible.lastOrNull() ?: first
         val adjacent = (listOf(first) + visible + listOf(last + 1, first - 1))
             .filter { it in 0 until paging.itemCount }
-            .map(paging::pageAt)
+            .flatMap { spreads.pages(pageAt(it)) }
         (listOf(currentPage) + adjacent).distinct()
     } else null
     val videoCovers = remember(session) { VideoCoverCache() }
     val pagePreviews = rememberReaderPagePreview(
         session, repository, videoCovers, viewport, continuous, verticalReading, settings.continuousImageFitScreen,
-        groups, looping = paging.looping,
+        previewGroups, looping = paging.looping,
         canDecode = {
             active && controls && (initialImageLoaded || videoBook) && session.pages.size > 1 && previewPage == null
         },
@@ -372,10 +404,10 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
         jumpJob?.cancel()
         val panel = panelOf(currentPage)
         val item = if (pagerReading) targetItem ?: paging.nearestItem(panel, pagerState.settledPage)
-            else paging.nearestItem(currentPage, listState.firstVisibleItemIndex)
+            else paging.nearestItem(panel, listState.firstVisibleItemIndex)
         if (pagerReading) {
             if (groups != null && !session.pages[currentPage].isVideo) {
-                val offset = groups.offsetOf(currentPage)
+                val offset = groups.offsetOf(spreads.row(currentPage))
                 imageJump = ImageRunJump(ReaderItem(item, offset))
                 runLists[item]?.requestScrollToItem(offset)
             }
@@ -395,22 +427,27 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
                     val offset = requested?.item?.index ?: when {
                         list.canScrollForward -> list.firstVisibleItemIndex
                         list.canScrollBackward || panel < lastItem -> last
-                        panel == lastItem && panelOf(currentPage) == paging.pageAt(panel) -> groups.offsetOf(currentPage)
+                        panel == lastItem && panelOf(currentPage) == paging.pageAt(panel) -> groups.offsetOf(spreads.row(currentPage))
                         else -> 0
                     }
                     panel to pageAt(panel, offset)
                 }
             }
-            else -1 to if (!paging.looping && !listState.canScrollForward && listState.canScrollBackward) paging.pageCount - 1
-                else paging.pageAt(listState.firstVisibleItemIndex)
+            else -1 to if (!paging.looping && !listState.canScrollForward && listState.canScrollBackward) session.pages.lastIndex
+                else pageAt(listState.firstVisibleItemIndex)
         }.filterNotNull().collect { (item, page) ->
             lastItem = item
             if (imageJump?.item?.panel != item) imageJump = null
             videoPool?.onPageSettled(page)
             val occurrence = if (pagerReading) item else listState.firstVisibleItemIndex
             currentCycle = mediaItem(occurrence, page).cycle
-            currentPage = page
-            onProgress(page)
+            val progressPage = when {
+                spreads.row(currentPage) == spreads.row(page) && currentPage != page -> currentPage
+                spreads.pages(page).last == session.pages.lastIndex -> session.pages.lastIndex
+                else -> page
+            }
+            currentPage = progressPage
+            onProgress(progressPage)
             DiagnosticLog.log("Reader", "停靠到第 ${page + 1}/${session.pages.size} 项")
         }
     }
@@ -472,7 +509,7 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
                 else -> nearest
             }
             if (groups != null && !session.pages[page].isVideo) {
-                val offset = groups.offsetOf(page)
+                val offset = groups.offsetOf(spreads.row(page))
                 val list = runLists[item]
                 imageJump = if (item == origin && list != null) {
                     list.scrollToItem(offset)
@@ -488,7 +525,7 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
                 pagerState.scrollToPage(item)
             }
         } else {
-            listState.scrollToItem(paging.nearestItem(page, listState.firstVisibleItemIndex))
+            listState.scrollToItem(paging.nearestItem(panelOf(page), listState.firstVisibleItemIndex))
         }
     }
     LaunchedEffect(session, paging, pagerReading, verticalReading, reverseReading, controls, active) {
@@ -510,7 +547,8 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
         }
     }
     fun jump(target: Int, step: Int = 0) {
-        val page = pagePaging.destination(target)
+        val destination = pagePaging.destination(target)
+        val page = if (step == 0) destination else spreads.pages(destination).first
         pendingPreviewPage = null
         pageSliderVideoState = null
         jumpJob?.cancel()
@@ -526,8 +564,9 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
     val volumePage by rememberUpdatedState<(Int) -> Unit> turn@{ direction ->
         if (scrubbing) return@turn
         val origin = pendingJumpPage?.takeIf { jumpJob?.isActive == true } ?: currentPage
-        if (pagePaging.looping || origin + direction in session.pages.indices) {
-            jump(origin + direction, step = direction)
+        val target = if (direction > 0) spreads.pages(origin).last + 1 else spreads.pages(origin).first - 1
+        if (pagePaging.looping || target in session.pages.indices) {
+            jump(target, step = direction)
         }
     }
     DisposableEffect(activity, active, visible, closing, settings.volumeKeyPaging, preferences, jumpDialog) {
@@ -548,8 +587,8 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
         if (pagerState.isScrollInProgress || runScroll?.transitioning == true) {
             // 切换尚未完成时当前视频播完就循环播放，而不是停在结尾等待下一次手势。
             state.replay()
-        } else if (!settings.videoLoopSingle && (settings.loopMode || currentPage < session.pages.lastIndex)) {
-            jump(currentPage + 1, step = 1)
+        } else if (!settings.videoLoopSingle && (settings.loopMode || spreads.pages(currentPage).last < session.pages.lastIndex)) {
+            jump(spreads.pages(currentPage).last + 1, step = 1)
         }
     }
 
@@ -572,15 +611,17 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
                                 if (zoomItem == item) zoomItem = null
                             }
                         }
-                        ReaderPage(session, index, repository, settings, viewport, currentImage, index == currentPage,
-                            active = active && settled && displayed && normalPageLoading,
-                            foreground = foreground, zoomSequence = if (item == zoomItem) zoomSequence else 0,
-                            zoomAction = zoomAction, initialRatio = ratios[index], onRatio = { ratios[index] = it },
-                            loadEnabled = priorityPage == index || normalPageLoading && (initialImageLoaded || videoBook || first),
-                            onLoaded = { onInitialImageLoaded(); loadedItems[item] = Unit }, pdfPages = pdfPages,
-                            waitingForPreview = previewPage == index && settled && displayed,
-                            onPreviewReady = onPreviewReady, preview = continuousPreviews[index],
-                            onTap = { controls = !controls }, clipPage = true)
+                        SpreadRow(spreads, index, viewport, reverseReading) { index, cell ->
+                            ReaderPage(session, index, repository, settings, cell, currentImage, index == currentPage,
+                                active = active && settled && displayed && normalPageLoading,
+                                foreground = foreground, zoomSequence = if (item == zoomItem) zoomSequence else 0,
+                                zoomAction = zoomAction, initialRatio = ratios[index], onRatio = { ratios[index] = it },
+                                loadEnabled = priorityPage == index || normalPageLoading && (initialImageLoaded || videoBook || first),
+                                onLoaded = { onInitialImageLoaded(); loadedItems[item] = Unit }, pdfPages = pdfPages,
+                                waitingForPreview = previewPage == index && settled && displayed,
+                                onPreviewReady = onPreviewReady, preview = continuousPreviews[index],
+                                onTap = { controls = !controls }, clipPage = true)
+                        }
                     }
                 }
                 val modifier = Modifier.fillMaxSize()
@@ -602,13 +643,13 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
                             val fromEnd = item < settledItem
                             val first = target ?: when {
                                 fromEnd -> count - 1
-                                item == settledItem && panelOf(currentPage) == paging.pageAt(item) -> groups.offsetOf(currentPage)
+                                item == settledItem && panelOf(currentPage) == paging.pageAt(item) -> groups.offsetOf(spreads.row(currentPage))
                                 else -> 0
                             }
                             // LazyList は末尾を超えるオフセットを、実際にスクロール可能な末尾に収める。
                             val endOffset = Int.MAX_VALUE / 2
-                            val state = remember(item) { LazyListState(first, if (target == null && fromEnd) endOffset else 0) }
-                            DisposableEffect(item, state) {
+                            val state = remember(item, groups) { LazyListState(first, if (target == null && fromEnd) endOffset else 0) }
+                            DisposableEffect(item, state, runLists) {
                                 runLists[item] = state
                                 onDispose { runLists.remove(item) }
                             }
@@ -636,14 +677,16 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
                             DisposableEffect(loadedItems, readerItem) {
                                 onDispose { loadedItems.remove(readerItem) }
                             }
-                            ReaderPage(session, index, repository, settings, viewport, currentImage, index == currentPage,
-                                active = active && normalPageLoading && current,
-                                foreground = foreground, zoomSequence = if (zoomItem == ReaderItem(item, 0)) zoomSequence else 0,
-                                zoomAction = zoomAction, loadEnabled = priorityPage == index ||
-                                    normalPageLoading && (initialImageLoaded || videoBook || current),
-                                onLoaded = { onInitialImageLoaded(); loadedItems[readerItem] = Unit }, pdfPages = pdfPages,
-                                waitingForPreview = previewPage == index && current, onPreviewReady = onPreviewReady,
-                                onTap = { controls = !controls }, clipPage = videoBook || settings.pagedImageFit != PagedImageFit.Screen)
+                            SpreadRow(spreads, index, viewport, reverseReading) { index, cell ->
+                                ReaderPage(session, index, repository, settings, cell, currentImage, index == currentPage,
+                                    active = active && normalPageLoading && current,
+                                    foreground = foreground, zoomSequence = if (zoomItem == ReaderItem(item, 0)) zoomSequence else 0,
+                                    zoomAction = zoomAction, loadEnabled = priorityPage == index ||
+                                        normalPageLoading && (initialImageLoaded || videoBook || current),
+                                    onLoaded = { onInitialImageLoaded(); loadedItems[readerItem] = Unit }, pdfPages = pdfPages,
+                                    waitingForPreview = previewPage == index && current, onPreviewReady = onPreviewReady,
+                                    onTap = { controls = !controls }, clipPage = cell != viewport || videoBook || settings.pagedImageFit != PagedImageFit.Screen)
+                            }
                         }
                     }
                 }
@@ -688,7 +731,9 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
                 Surface(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(12.dp),
                     color = background.copy(alpha = OverlayBackgroundAlpha),
                     contentColor = foreground, shape = RoundedCornerShape(12.dp)) {
-                    Text(stringResource(
+                    val range = spreads.pages(currentPage)
+                    Text(if (range.first != range.last) "${range.first + 1}–${range.last + 1} / ${session.pages.size}"
+                    else stringResource(
                         when {
                             mixedBook -> R.string.compact_item_progress
                             videoBook -> R.string.compact_video_progress
@@ -792,7 +837,7 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
                             },
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { jump(currentPage - 1, step = -1) }, enabled = !scrubbing && (settings.loopMode || currentPage > 0)) { Icon(painterResource(R.drawable.ic_symbol_navigate_before), stringResource(R.string.previous_page)) }
+                            IconButton(onClick = { jump(spreads.pages(currentPage).first - 1, step = -1) }, enabled = !scrubbing && (settings.loopMode || spreads.pages(currentPage).first > 0)) { Icon(painterResource(R.drawable.ic_symbol_navigate_before), stringResource(R.string.previous_page)) }
                             ReaderZoomIconButton(zoomIn = false, video = currentPageIsVideo, enabled = !scrubbing) {
                                 zoom(-1)
                             }
@@ -800,7 +845,7 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
                             ReaderZoomIconButton(zoomIn = true, video = currentPageIsVideo, enabled = !scrubbing) {
                                 zoom(1)
                             }
-                            IconButton(onClick = { jump(currentPage + 1, step = 1) }, enabled = !scrubbing && (settings.loopMode || currentPage < session.pages.lastIndex)) { Icon(painterResource(R.drawable.ic_symbol_keyboard_arrow_right), stringResource(R.string.next_page)) }
+                            IconButton(onClick = { jump(spreads.pages(currentPage).last + 1, step = 1) }, enabled = !scrubbing && (settings.loopMode || spreads.pages(currentPage).last < session.pages.lastIndex)) { Icon(painterResource(R.drawable.ic_symbol_keyboard_arrow_right), stringResource(R.string.next_page)) }
                         }
                     }
                 }
@@ -1018,7 +1063,7 @@ private fun ReaderPage(session: BookSession, index: Int, repository: BookReposit
         val image = remember(bitmap, resources) { bitmap?.let { BitmapDrawable(resources, it) } }
         val failure = pdfPages[index]?.isFailure == true
         val loaded = image != null || failure
-        LaunchedEffect(loaded, waitingForPreview) {
+        LaunchedEffect(loaded, waitingForPreview, viewport, index) {
             if (loaded) {
                 onLoaded()
                 if (waitingForPreview) onPreviewReady(index)
@@ -1029,7 +1074,7 @@ private fun ReaderPage(session: BookSession, index: Int, repository: BookReposit
             onRetry = { pdfPages.remove(index) }, preview = preview, clipPage = clipPage)
         return
     }
-    val viewportWidth = LocalWindowInfo.current.containerSize.width
+    val viewportWidth = viewport.width
     val width = (viewportWidth * 2).coerceIn(480, 3200)
     val animationWidth = viewportWidth.coerceIn(480, 3200)
     var retry by remember { mutableIntStateOf(0) }
@@ -1059,7 +1104,7 @@ private fun ReaderPage(session: BookSession, index: Int, repository: BookReposit
         ReaderPagePreview(index, retained.toBitmap(frameWidth, frameHeight))
     } else null
     val loaded = drawable != null || failure
-    LaunchedEffect(loaded, waitingForPreview) {
+    LaunchedEffect(loaded, waitingForPreview, viewport, index) {
         if (loaded) {
             onLoaded()
             if (waitingForPreview) onPreviewReady(index)
@@ -1110,6 +1155,25 @@ private fun ReaderPageContent(index: Int, image: Drawable?, failure: Boolean, se
             ReaderPreviewImage(preview, Modifier.fillMaxSize().clipToBounds(), fit = fit, reverse = reverse)
         } else {
             AppCircularProgressIndicator(Modifier.size(28.dp), color = foreground)
+        }
+    }
+}
+
+@Composable
+private fun SpreadRow(spreads: Spreads, first: Int, viewport: IntSize, reverse: Boolean,
+    page: @Composable (Int, IntSize) -> Unit) {
+    val range = spreads.pages(first)
+    if (range.first == range.last) {
+        page(first, viewport)
+        return
+    }
+    val density = LocalDensity.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        for (index in if (reverse) range.reversed() else range) key(index) {
+            val width = spreads.widths[index]
+            Box(with(density) { Modifier.size(width.toDp(), viewport.height.toDp()) }) {
+                page(index, IntSize(width, viewport.height))
+            }
         }
     }
 }

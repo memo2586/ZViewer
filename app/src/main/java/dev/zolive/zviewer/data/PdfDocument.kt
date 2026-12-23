@@ -18,6 +18,10 @@ class PdfDocument internal constructor(renderer: PdfRenderer) {
     private var renderer: PdfRenderer? = renderer
     internal val pageCount = renderer.pageCount
 
+    internal suspend fun aspect(index: Int) = lock.withLock {
+        renderer?.openPage(index)?.use { it.width.toFloat() / it.height }
+    }
+
     internal suspend fun render(index: Int, width: Int, maxPixels: Int): Bitmap {
         var rendered: Bitmap? = null
         try {

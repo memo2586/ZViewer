@@ -1170,6 +1170,37 @@ class ReaderInteractionTest {
         }.toMap()
     }
 
+    @Test fun fitSpreadsFollowDirectionAndPageButtons() {
+        val context = rule.activity
+        val file = File(context.cacheDir, "spread-page.png")
+        val display = context.resources.displayMetrics
+        Bitmap.createBitmap(display.widthPixels * 2 / 5, display.heightPixels, Bitmap.Config.ARGB_8888).apply {
+            file.outputStream().use { compress(Bitmap.CompressFormat.PNG, 100, it) }
+            recycle()
+        }
+        session = BookSession(Book("spread", "test", "并排", "folder", 0, 0),
+            List(3) { PageSource("$it.png", file.absolutePath) })
+        val repository = BookRepository(context)
+        readerSettings = mutableStateOf(ReaderSettings(paged = true))
+        rule.setContent {
+            ReaderScreen(session, 0, readerSettings.value, repository,
+                onSettings = { readerSettings.value = it }, onProgress = { currentPage = it },
+                videoPosition = { 0L }, onVideoProgress = { _, _ -> }, onBack = {})
+        }
+        assertTouchingImages(false, false, 1, 2)
+        rule.onRoot().performTouchInput { click(Offset(width * .3f, centerY)) }
+        rule.waitUntil(10000) { rule.onAllNodesWithContentDescription("下一页").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("下一页").performClick()
+        rule.waitUntil(10000) { currentPage == 2 }
+        rule.onNodeWithContentDescription("上一页").performClick()
+        assertTouchingImages(false, false, 1, 2)
+        rule.runOnIdle {
+            readerSettings.value = readerSettings.value.copy(vertical = false, rightToLeft = true,
+                paged = false, continuousImageFitScreen = true)
+        }
+        assertTouchingImages(false, true, 1, 2)
+    }
+
     private fun assertTouchingImages(vertical: Boolean, reverse: Boolean, first: Int, second: Int) {
         rule.waitUntil(10_000) {
             val bounds = visibleImageBounds()

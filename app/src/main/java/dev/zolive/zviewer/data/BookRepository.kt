@@ -540,6 +540,19 @@ class BookRepository(private val context: Context) : Closeable {
         }
     }
 
+    // Read headers directly so scanning a folder never copies every image into the cache.
+    internal suspend fun aspect(session: BookSession, index: Int): Float? {
+        val page = session.pages[index]
+        if (page.isVideo) return null
+        session.pdf?.let { return it.aspect(index) }
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        if (page.filePath != null) android.graphics.BitmapFactory.decodeFile(page.filePath, bounds)
+        else context.contentResolver.openInputStream(Uri.parse(page.uri))?.use {
+            android.graphics.BitmapFactory.decodeStream(it, null, bounds)
+        }
+        return if (bounds.outWidth > 0 && bounds.outHeight > 0) bounds.outWidth.toFloat() / bounds.outHeight else null
+    }
+
     suspend fun pageFile(session: BookSession, index: Int): File = withBookCache(session.book) {
         val page = session.pages[index]
         page.filePath?.let { return@withBookCache File(it) }
