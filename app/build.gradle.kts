@@ -8,7 +8,7 @@ android {
     namespace = "dev.zolive.zviewer"
     compileSdk = 36
     defaultConfig {
-        applicationId = "dev.zolive.zviewer"
+        applicationId = "dev.zolive.zviewer.plus"
         minSdk = 29
         targetSdk = 36
         versionCode = 44
@@ -18,10 +18,10 @@ android {
     }
     signingConfigs {
         create("localRelease") {
-            storeFile = rootProject.file(".signing/zviewer-release.jks")
-            storePassword = System.getenv("ZVIEWER_STORE_PASSWORD") ?: "zviewer-local-release"
-            keyAlias = "zviewer"
-            keyPassword = System.getenv("ZVIEWER_KEY_PASSWORD") ?: "zviewer-local-release"
+            storeFile = rootProject.file(".signing/zviewerplus.p12")
+            storePassword = System.getenv("ZVIEWER_PLUS_PASSWORD")
+            keyAlias = "zviewerplus"
+            keyPassword = System.getenv("ZVIEWER_PLUS_PASSWORD")
         }
     }
     buildTypes {

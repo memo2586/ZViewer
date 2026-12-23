@@ -18,7 +18,7 @@ class VideoIntegrationTest {
     private val repository = BookRepository(context)
 
     private fun book(name: String, kind: String): Book {
-        val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.test.documents", "root/formats")
+        val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.plus.test.documents", "root/formats")
         val uri = DocumentsContract.buildDocumentUriUsingTree(tree, "root/formats/$name")
         return Book(name.stableId(), uri.toString(), name, kind, 0, 0)
     }

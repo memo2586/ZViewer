@@ -56,7 +56,7 @@ def jump(page):
     assert device(text=f"第 {page} / 3 页").wait(timeout=5)
 
 
-device.app_start("dev.zolive.zviewer", stop=True)
+device.app_start("dev.zolive.zviewer.plus", stop=True)
 if device(text="选择书库目录").wait(timeout=3):
     screenshot("01-首次启动")
     click(text="选择书库目录")
@@ -136,7 +136,7 @@ time.sleep(.8)
 record("垂直滚动到末页记录完成", device(text="3 / 3 页").exists)
 device.swipe(.005, .5, .42, .5, .5)
 record("系统边缘滑动返回书库", device(description="设置").wait(timeout=6))
-device.app_start("dev.zolive.zviewer", stop=True)
+device.app_start("dev.zolive.zviewer.plus", stop=True)
 record("重启直接显示已授权书库", device(text="01 山野来信").wait(timeout=10))
 click(text="01 山野来信")
 record("重开漫画恢复页码", device(descriptionStartsWith="第 3 页").wait(timeout=10))

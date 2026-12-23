@@ -34,7 +34,7 @@ class FavoriteManagementTest {
         context.getSharedPreferences("zviewer", Context.MODE_PRIVATE).edit().clear().commit()
         val repository = BookRepository(context)
         try {
-            val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.test.documents", "root/书库")
+            val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.plus.test.documents", "root/书库")
             val books = repository.scan(tree)
             book = books.first { it.kind == "cbz" }
             store.treeUri = tree.toString()

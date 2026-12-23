@@ -81,7 +81,7 @@ object DiagnosticLog {
             }
         }
         write(line("INFO", "Session", "日志开始 schema=2 maxBytes=$MAX_BYTES"))
-        write(line("INFO", "App", "ZViewer version=${BuildConfig.VERSION_NAME} code=${BuildConfig.VERSION_CODE} build=${BuildConfig.BUILD_TYPE}"))
+        write(line("INFO", "App", "ZViewer+ version=${BuildConfig.VERSION_NAME} code=${BuildConfig.VERSION_CODE} build=${BuildConfig.BUILD_TYPE}"))
         write(line("INFO", "Device", "Android=${Build.VERSION.RELEASE} api=${Build.VERSION.SDK_INT} securityPatch=${Build.VERSION.SECURITY_PATCH} " +
             "manufacturer=${Build.MANUFACTURER} model=${Build.MODEL} abis=${Build.SUPPORTED_ABIS.joinToString()}"))
         if (fallback != null) write(line("ERROR", "Log", "所选目录不可写，已回退默认目录\n${fallback.stackTraceToString()}"))
@@ -226,7 +226,7 @@ object DiagnosticLog {
             DocumentsContract.createDocument(resolver, parent, "application/octet-stream", single.name)
         } else {
             val timestamp = OffsetDateTime.now().format(fileFormat)
-            DocumentsContract.createDocument(resolver, parent, "application/zip", "ZViewer-logs-$timestamp.zip")
+            DocumentsContract.createDocument(resolver, parent, "application/zip", "ZViewer+-logs-$timestamp.zip")
         } ?: throw IOException("无法创建导出文件")
         try {
             val output = resolver.openOutputStream(target, "w") ?: throw IOException("无法写入导出文件")

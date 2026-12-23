@@ -755,7 +755,7 @@ private fun ApplicationSettings(
         null -> stringResource(R.string.update_check)
     }
     SettingsListItem(headlineContent = { Text(updateLabel) },
-        supportingContent = { Text(download?.let { "ZViewer ${it.version}" } ?: stringResource(R.string.current_version, BuildConfig.VERSION_NAME)) },
+        supportingContent = { Text(download?.let { "ZViewer+ ${it.version}" } ?: stringResource(R.string.current_version, BuildConfig.VERSION_NAME)) },
         trailingContent = if (state.checkingUpdate || state.downloadingUpdate) {
             {
                 val description = stringResource(
@@ -783,7 +783,7 @@ private fun ApplicationSettings(
         headlineContent = { Text(stringResource(R.string.settings_export)) },
         modifier = Modifier.clickable(enabled = canTransferSettings, role = Role.Button) {
             try {
-                exportPicker.launch("ZViewer-settings.json")
+                exportPicker.launch("ZViewer+-settings.json")
             } catch (_: ActivityNotFoundException) {
                 Toast.makeText(context, R.string.settings_export_error, Toast.LENGTH_LONG).show()
             }

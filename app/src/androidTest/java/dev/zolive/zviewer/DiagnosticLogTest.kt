@@ -108,7 +108,7 @@ class DiagnosticLogTest {
 
     @Test fun unreadableLogDirectoryFailsExportAndClear() {
         directory.writeText("普通文件")
-        val target = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.test.documents", "root")
+        val target = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.plus.test.documents", "root")
 
         assertNotNull(DiagnosticLog.listFiles(context).error)
         assertFalse(DiagnosticLog.clear(context))

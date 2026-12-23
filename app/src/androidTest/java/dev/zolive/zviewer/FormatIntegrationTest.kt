@@ -29,7 +29,7 @@ class FormatIntegrationTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
     private val repository = BookRepository(context)
-    private val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.test.documents", "root/书库")
+    private val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.plus.test.documents", "root/书库")
 
     private fun fixture(name: String): File {
         val file = File(context.cacheDir, "test-$name")
@@ -225,7 +225,7 @@ class FormatIntegrationTest {
 
     @Test fun emptyAndBrokenArchivesFailWithoutCreatingPages() = runBlocking {
         for (name in listOf("empty.cbz", "broken.cbz")) {
-            val uri = DocumentsContract.buildDocumentUri("dev.zolive.zviewer.test.documents", "root/formats/$name")
+            val uri = DocumentsContract.buildDocumentUri("dev.zolive.zviewer.plus.test.documents", "root/formats/$name")
             val book = Book(name.stableId(), uri.toString(), name, "cbz", 0, 0)
             val result = runCatching { repository.open(book) }
             assertTrue(name, result.isFailure)
@@ -235,7 +235,7 @@ class FormatIntegrationTest {
 
     @Test fun archiveWithPdfReportsExtractionPromptEvenWhenMixed() = runBlocking {
         for (name in listOf("mixed-pdf.zip", "mixed-pdf-ascii.zip", "chinese-mixed-pdf.zip")) {
-            val uri = DocumentsContract.buildDocumentUri("dev.zolive.zviewer.test.documents", "root/formats/$name")
+            val uri = DocumentsContract.buildDocumentUri("dev.zolive.zviewer.plus.test.documents", "root/formats/$name")
             val result = runCatching { repository.open(Book(name.stableId(), uri.toString(), name, "zip", 0, 0)) }
             val error = result.exceptionOrNull()
             assertTrue("$name 应提示先解压 PDF，实际：$error",
@@ -244,13 +244,13 @@ class FormatIntegrationTest {
     }
 
     @Test fun archiveWithUtf8ChineseNamesExtractsInOrder() = runBlocking {
-        val uri = DocumentsContract.buildDocumentUri("dev.zolive.zviewer.test.documents", "root/formats/chinese-images.zip")
+        val uri = DocumentsContract.buildDocumentUri("dev.zolive.zviewer.plus.test.documents", "root/formats/chinese-images.zip")
         val session = repository.open(Book("chinese-images", uri.toString(), "chinese-images", "zip", 0, 0))
         assertEquals(listOf("第 1 页.png", "第 2 页.png"), session.pages.map { it.name })
     }
 
     @Test fun archivePathsCannotEscapePrivateCache() = runBlocking {
-        val uri = DocumentsContract.buildDocumentUri("dev.zolive.zviewer.test.documents", "root/formats/unsafe.zip")
+        val uri = DocumentsContract.buildDocumentUri("dev.zolive.zviewer.plus.test.documents", "root/formats/unsafe.zip")
         val book = Book("unsafe", uri.toString(), "unsafe", "zip", 0, 0)
         val session = repository.open(book)
         assertEquals(1, session.pages.size)

@@ -47,7 +47,7 @@ def check_latest():
     def records():
         output = d.shell('dumpsys notification --noredact').output
         return {line for line in output.splitlines()
-                if 'TextToastRecord' in line and ':dev.zolive.zviewer/' in line and 'text=当前为最新版本 duration=' in line}
+                if 'TextToastRecord' in line and ':dev.zolive.zviewer.plus/' in line and 'text=当前为最新版本 duration=' in line}
 
     previous = records()
     d(text='检查更新').click()
@@ -59,32 +59,32 @@ def check_latest():
     return False
 
 
-d.app_start('dev.zolive.zviewer', stop=True)
+d.app_start('dev.zolive.zviewer.plus', stop=True)
 record('覆盖安装保留书库', d(description='刷新书库').wait(timeout=20))
 d(description='设置').click()
 d(text='应用').click()
-scroll_to('关于 ZViewer')
-record('应用分区显示检查更新、启动检查和关于入口', all(d(text=t).exists for t in ('应用', '检查更新', '启动时检查更新', '关于 ZViewer')))
+scroll_to('关于 ZViewer+')
+record('应用分区显示检查更新、启动检查和关于入口', all(d(text=t).exists for t in ('应用', '检查更新', '启动时检查更新', '关于 ZViewer+')))
 record('当前版本显示正确', d(text=f'当前版本：{args.version}').exists)
 record('启动检查默认关闭', not checked('启动时检查更新'))
-record('旧关于入口已移除', not d(text=f'关于 ZViewer {args.version}').exists)
+record('旧关于入口已移除', not d(text=f'关于 ZViewer+ {args.version}').exists)
 capture('应用-默认')
 d(text='启动时检查更新').click()
 record('点击文字可开启启动检查', checked('启动时检查更新'))
-d.app_stop('dev.zolive.zviewer')
-d.app_start('dev.zolive.zviewer')
+d.app_stop('dev.zolive.zviewer.plus')
+d.app_start('dev.zolive.zviewer.plus')
 d(description='设置').wait(timeout=20)
 d(description='设置').click()
 d(text='应用').click()
-scroll_to('关于 ZViewer')
+scroll_to('关于 ZViewer+')
 record('重启保留启动检查状态', checked('启动时检查更新'))
 d(text='启动时检查更新').click()
 record('再次点击文字可关闭启动检查', not checked('启动时检查更新'))
 record('真实 GitHub 检查通过系统 Toast 显示最新版本', check_latest())
 capture('最新版本-提示')
 record('短期重复检查仍返回最新版本', check_latest())
-d(text='关于 ZViewer').click()
-record('关于入口打开原有弹窗', d(text='ZViewer · 本地漫画阅读器').wait(timeout=3))
+d(text='关于 ZViewer+').click()
+record('关于入口打开原有弹窗', d(text='ZViewer+ · 本地漫画阅读器').wait(timeout=3))
 record('关于隐私说明与联网更新一致', d(textContains='仅检查和下载更新时联网').exists)
 capture('关于')
 d(text='知道了').click()

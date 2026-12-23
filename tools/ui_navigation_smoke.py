@@ -9,7 +9,7 @@ import uiautomator2 as u2
 
 parser = argparse.ArgumentParser(description="ZViewer 滑动切页与设置过渡端到端验收（需已授权测试书库）")
 parser.add_argument("--serial", required=True)
-parser.add_argument("--package", default="dev.zolive.zviewer")
+parser.add_argument("--package", default="dev.zolive.zviewer.plus")
 parser.add_argument("--output", default="test-output/navigation-transitions/ui")
 parser.add_argument("--book", default="01 山野来信")
 arguments = parser.parse_args()

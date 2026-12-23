@@ -161,9 +161,9 @@
     <string name="update_check_on_start">启动时检查更新</string>
     <string name="settings_import">导入配置</string>
     <string name="settings_export">导出配置</string>
-    <string name="settings_imported">ZViewer 配置已导入</string>
-    <string name="settings_exported">ZViewer 配置已导出</string>
-    <string name="settings_import_error">无法导入配置，请选择有效的 ZViewer 配置文件。</string>
+    <string name="settings_imported">ZViewer+ 配置已导入</string>
+    <string name="settings_exported">ZViewer+ 配置已导出</string>
+    <string name="settings_import_error">无法导入配置，请选择有效的 ZViewer+ 配置文件。</string>
     <string name="settings_export_error">无法导出配置。</string>
     <string name="settings_change_library">更改书库目录？</string>
     <string name="settings_change_logs">更改日志目录？</string>
@@ -173,16 +173,16 @@
     <string name="settings_keep_directory">保留当前目录</string>
     <string name="settings_directory_unchanged">未能授权导入目录，已保留当前目录。</string>
     <string name="settings_imported_without_verification">配置已导入。启用验证前，需要先在系统中设置屏幕锁。</string>
-    <string name="about">关于 ZViewer</string>
+    <string name="about">关于 ZViewer+</string>
     <string name="color_wheel">色轮</string>
     <string name="color_hex" translatable="false">HEX #</string>
     <string name="apply">应用</string>
     <string name="cancel">取消</string>
-    <string name="about_title">ZViewer · 本地漫画阅读器</string>
+    <string name="about_title">ZViewer+ · 本地漫画阅读器</string>
     <string name="about_description">版本 %1$s\n\n支持 ZIP / CBZ、RAR / CBR、7Z、PDF、图片文件夹与常见视频格式。支持 APNG、动态 WebP、GIF、AVIF 及常用静态图片。\n\n全部阅读数据仅保存在本机，仅检查和下载更新时联网，不上传阅读文件。密码保护、分卷压缩包及 DRM 文件请先自行转换。\n\n开源组件：AndroidX / Compose（Apache 2.0）、Media3（Apache 2.0）、APNG4Android（Apache 2.0）、libarchive（BSD）、libavif（BSD）。\n\nHEIF / HEIC 的可解码范围取决于设备系统解码器。</string>
     <string name="ok">知道了</string>
     <string name="open_source_licenses">开源许可</string>
-    <string name="license_notices_intro">ZViewer 开源组件许可\n\n以下为所使用组件及其原生依赖的许可文本。许可原文保留其原始语言。</string>
+    <string name="license_notices_intro">ZViewer+ 开源组件许可\n\n以下为所使用组件及其原生依赖的许可文本。许可原文保留其原始语言。</string>
     <string name="loading_licenses">正在读取许可文本…</string>
     <string name="close">关闭</string>
     <string name="reader_frame_fit">画面适配</string>
@@ -305,7 +305,7 @@
     <string name="update_cannot_download">无法下载更新，请稍后重试。</string>
     <string name="update_download_failed">更新下载失败，可在设置中重试。</string>
     <string name="update_installer_failed">无法打开系统安装器，可在设置中重试。</string>
-    <string name="update_download_description">下载完成后将在 ZViewer 中继续安装</string>
+    <string name="update_download_description">下载完成后将在 ZViewer+ 中继续安装</string>
     <string name="opening_book">正在打开《%1$s》…</string>
     <string name="opening_comic">正在打开漫画…</string>
     <string name="log_directory_error">选择的目录不允许写入，请换一个目录再试。</string>
@@ -361,4 +361,5 @@
     <string name="verification_needs_screen_lock">请先在系统设置中设置屏幕锁定</string>
     <string name="gallery_select_current_library">请重新选择当前书库目录以授予写入权限</string>
     <string name="gallery_visibility_error">无法更新系统相册中的图片可见性，请检查书库目录的写入权限。</string>
+    <string name="app_name" translatable="false">ZViewer+</string>
 </resources>

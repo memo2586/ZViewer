@@ -46,7 +46,7 @@ class NavigationInteractionTest {
         context.getSharedPreferences("zviewer", Context.MODE_PRIVATE).edit().clear().commit()
         val repository = BookRepository(context)
         try {
-            val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.test.documents", "root/书库")
+            val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.plus.test.documents", "root/书库")
             val books = repository.scan(tree)
             book = books.first { it.kind == "cbz" }
             store.treeUri = tree.toString()
@@ -185,7 +185,7 @@ class NavigationInteractionTest {
         store.saveSettings(store.settings().copy(animationSpeed = speed, paged = true))
         assertTrue(File(context.cacheDir, "books/${book.cacheKey}").deleteRecursively())
         launch()
-        val authority = "dev.zolive.zviewer.test.documents"
+        val authority = "dev.zolive.zviewer.plus.test.documents"
         val document = DocumentsContract.getDocumentId(Uri.parse(book.uri))
         val resolver = context.contentResolver
         resolver.call(authority, "blockOpen", document, null)
@@ -331,7 +331,7 @@ class NavigationInteractionTest {
         val firstId = DocumentsContract.getDocumentId(Uri.parse(first.uri))
         val secondId = DocumentsContract.getDocumentId(Uri.parse(second.uri))
         val resolver = context.contentResolver
-        val authority = "dev.zolive.zviewer.test.documents"
+        val authority = "dev.zolive.zviewer.plus.test.documents"
         val firstCache = File(context.cacheDir, "books/${first.cacheKey}")
         resolver.call(authority, "blockOpen", firstId, null)
         resolver.call(authority, "blockOpen", secondId, null)
@@ -384,7 +384,7 @@ class NavigationInteractionTest {
     }
 
     @Test fun openingImagesKeepsTheLibraryUntilTheFirstPageLoads() {
-        val authority = "dev.zolive.zviewer.test.documents"
+        val authority = "dev.zolive.zviewer.plus.test.documents"
         val folder = store.readLibrary().first { it.kind == "folder" }
         val folderId = DocumentsContract.getDocumentId(Uri.parse(folder.uri))
         val firstPageId = "$folderId/page1.jpg"
@@ -446,7 +446,7 @@ class NavigationInteractionTest {
     }
 
     @Test fun openingVideoKeepsTheLibraryWhilePreparingTheFirstFrame() {
-        val authority = "dev.zolive.zviewer.test.documents"
+        val authority = "dev.zolive.zviewer.plus.test.documents"
         val tree = DocumentsContract.buildTreeDocumentUri(authority, "root/formats")
         val folderId = "root/formats/video-folder"
         val firstVideoId = "$folderId/video2.mp4"
@@ -479,7 +479,7 @@ class NavigationInteractionTest {
     }
 
     @Test fun recreatingOnAnImageDoesNotRepeatVideoEntry() {
-        val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.test.documents", "root/formats")
+        val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.plus.test.documents", "root/formats")
         val entry = runBlocking {
             BookRepository(context).use { repository ->
                 val book = repository.scan(tree).first { it.kind == "mixed-folder" }
@@ -509,7 +509,7 @@ class NavigationInteractionTest {
     }
 
     @Test fun rapidVolumePressesAccumulateDuringVideoPaging() {
-        val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.test.documents", "root/formats/video-folder")
+        val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.plus.test.documents", "root/formats/video-folder")
         val book = runBlocking { BookRepository(context).use { it.scan(tree).single() } }
         store.saveSettings(store.settings().copy(videoPreview = true, loopMode = true, volumeKeyPaging = true))
         launch()

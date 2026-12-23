@@ -26,7 +26,7 @@ import java.io.RandomAccessFile
 class CacheIntegrationTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val repository = BookRepository(context)
-    private val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.test.documents", "root/书库")
+    private val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.plus.test.documents", "root/书库")
     private val sessions = mutableListOf<BookSession>()
     private val limit = 1536L * 1024 * 1024
 
@@ -116,7 +116,7 @@ class CacheIntegrationTest {
     }
 
     @Test fun agedCoverAndVideoFrameSurviveRestartAndSystemCacheDeletion() = runBlocking {
-        val formats = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.test.documents", "root/formats/video-folder")
+        val formats = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.plus.test.documents", "root/formats/video-folder")
         val book = repository.scan(formats).single()
         val cover = repository.cover(book)
         val session = repository.open(book).also { sessions += it }
@@ -143,7 +143,7 @@ class CacheIntegrationTest {
     }
 
     @Test fun videoPreviewFramesDoNotCreatePersistentCovers() = runBlocking {
-        val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.test.documents", "root/formats/video-folder")
+        val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.plus.test.documents", "root/formats/video-folder")
         val book = repository.scan(tree).single()
         val session = repository.open(book).also { sessions += it }
         val existing = repository.videoFrame(session, 0)!!
@@ -218,7 +218,7 @@ class CacheIntegrationTest {
     }
 
     private fun change(method: String, id: String?, extras: Bundle? = null): Bundle? =
-        context.contentResolver.call("dev.zolive.zviewer.test.documents", method, id, extras)
+        context.contentResolver.call("dev.zolive.zviewer.plus.test.documents", method, id, extras)
 
     @Test fun pdfCoverDoesNotLeaveFullDocumentCopy() = runBlocking {
         val book = repository.scan(tree).first { it.kind == "pdf" }

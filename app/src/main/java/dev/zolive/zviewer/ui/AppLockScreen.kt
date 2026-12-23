@@ -51,7 +51,7 @@ internal fun AppLockScreen(settings: ReaderSettings, onVerify: () -> Unit) {
         BoxWithConstraints(Modifier.safeDrawingPadding().padding(horizontal = 24.dp)) {
             val iconSize = (maxHeight * .34f).coerceAtMost(320.dp)
             val titleBottomPadding = maxHeight * .085f
-            val title = "ZViewer"
+            val title = stringResource(R.string.app_name)
             val titleStyle = MaterialTheme.typography.appTitle
             val verifyLabel = stringResource(R.string.verify)
             val verifyStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold)
@@ -71,7 +71,7 @@ internal fun AppLockScreen(settings: ReaderSettings, onVerify: () -> Unit) {
                 Spacer(Modifier.weight(4.25f))
                 Icon(
                     painter = painterResource(R.drawable.ic_launcher_monochrome),
-                    contentDescription = "ZViewer",
+                    contentDescription = title,
                     modifier = Modifier.size(iconSize).scale(AdaptiveIconLayerScale),
                     tint = iconTint,
                 )

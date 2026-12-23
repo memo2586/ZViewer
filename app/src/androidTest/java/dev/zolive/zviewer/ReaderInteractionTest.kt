@@ -65,7 +65,7 @@ class ReaderInteractionTest {
         val book = Book("reader-test", "test", "阅读手势测试", "folder", 0, 0)
         val repository = BookRepository(context)
         session = if (archive) {
-            val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.test.documents", "root/formats")
+            val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.plus.test.documents", "root/formats")
             val uri = DocumentsContract.buildDocumentUriUsingTree(tree, "root/formats/videos.zip")
             runBlocking { repository.open(Book("archive-test", uri.toString(), "视频压缩包测试", "zip", 0, 0)) }
         } else BookSession(book, pages)

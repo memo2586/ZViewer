@@ -14,10 +14,10 @@ class GalleryVisibilityTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val store = PreferenceStore(context)
     private val gallery = GalleryVisibility(context)
-    private val library = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.test.documents", "root")
+    private val library = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.plus.test.documents", "root")
 
     @Test fun inaccessibleOldLibraryMarkerDoesNotFailCurrentUpdate() {
-        val oldLibrary = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.test.documents", "root/旧书库")
+        val oldLibrary = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.plus.test.documents", "root/旧书库")
         withOwnedMarker(oldLibrary, "root/旧书库") { record ->
             assertTrue(gallery.update(library, emptySet(), emptySet()))
             assertEquals(setOf(record), store.galleryMarkers())

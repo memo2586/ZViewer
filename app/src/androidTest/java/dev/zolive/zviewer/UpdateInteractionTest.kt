@@ -90,7 +90,7 @@ class UpdateInteractionTest {
     }
 
     private fun openBook() {
-        val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.test.documents", "root/书库")
+        val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.plus.test.documents", "root/书库")
         // 测试目录中的图片文件夹可直接提供真实阅读会话。
         val folder = DocumentsContract.buildDocumentUriUsingTree(tree, "root/书库/07 图片文件夹")
         val book = Book("update-reader-test", folder.toString(), "更新提示测试", "folder", 0, 0)

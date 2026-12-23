@@ -132,7 +132,7 @@ class CacheSettingsTest {
     }
 
     @Test fun missingCoversAreRebuiltWithoutLeavingSettings() {
-        val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.test.documents", "root/书库")
+        val tree = DocumentsContract.buildTreeDocumentUri("dev.zolive.zviewer.plus.test.documents", "root/书库")
         val covers = runBlocking {
             BookRepository(context).use { repository ->
                 val books = repository.scan(tree)

@@ -67,14 +67,14 @@ class SettingsMenuTest {
             "书库与存储" to "清理阅读缓存",
             "诊断" to "查看日志",
             "安全与隐私" to "启动时验证",
-            "应用" to "关于 ZViewer",
+            "应用" to "关于 ZViewer+",
         )
         val positions = sections.map { (section, _) -> setting(section).fetchSemanticsNode().boundsInRoot.top }
         assertTrue(positions.zipWithNext().all { (above, below) -> above < below })
         val actions = mapOf(
             "书库与存储" to ("书库目录" to "选择书库目录"),
             "诊断" to ("日志目录" to "选择日志目录"),
-            "应用" to ("关于 ZViewer" to "打开关于 ZViewer"),
+            "应用" to ("关于 ZViewer+" to "打开关于 ZViewer+"),
         )
         sections.forEach { (section, firstControl) ->
             val entry = setting(section).performScrollTo()
@@ -828,7 +828,7 @@ class SettingsMenuTest {
 
         rule.onNodeWithContentDescription("設定に戻る").performClick()
         setting("アプリ").performClick()
-        rule.onNodeWithText("ZViewer について").performScrollTo().performClick()
+        rule.onNodeWithText("ZViewer+ について").performScrollTo().performClick()
         rule.onNode(hasText("オープンソースライセンス") and hasClickAction()).performClick()
         val notice = hasText("ライセンス本文は原文で掲載しています。", substring = true)
         rule.onNode(notice).assertIsDisplayed()
