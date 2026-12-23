@@ -752,6 +752,7 @@ fun ReaderScreen(session: BookSession, initialPage: Int, settings: ReaderSetting
                 }, navigationIcon = {
                     IconButton(onClick = { onProgress(currentPage); onBack() }) { Icon(painterResource(R.drawable.ic_symbol_arrow_back), stringResource(R.string.back_to_library)) }
                 }, actions = {
+                    RateButton(session.book, rememberCatalog(), false)
                     SettingsIconButton(stringResource(R.string.reader_settings), settingsIcon, active = !preferences) {
                         preferences = true
                     }

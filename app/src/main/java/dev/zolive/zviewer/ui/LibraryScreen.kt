@@ -558,6 +558,7 @@ private fun LibraryScreen(state: LibraryState, model: LibraryViewModel, active: 
     }
     val contentInset = 24.dp
     val actionInset = contentInset - 12.dp
+    val catalog = rememberCatalog()
     val gridPadding = 20.dp
     val gridSpacing = 12.dp
     val window = LocalWindowInfo.current.containerSize
@@ -745,7 +746,7 @@ private fun LibraryScreen(state: LibraryState, model: LibraryViewModel, active: 
                                     ContinueCard(recent, state.progress.getValue(recent.id), fill, onClick = { onContinue(recent) })
                                 }
                                 items(books, key = { it.id }) { book ->
-                                    BookCard(book, state.progress[book.id] ?: ReadingProgress(), book.id in state.favorites,
+                                    BookCard(book, catalog, state.progress[book.id] ?: ReadingProgress(), book.id in state.favorites,
                                         model.repository, coverSize, coverIconSize, state.coverRevision, state.settings.showFileType,
                                         showFavoriteIcon = state.settings.showFavoriteIcon || managingFavorites,
                                         managingFavorites = managingFavorites,
@@ -1055,7 +1056,7 @@ private fun ContinueCard(book: Book, progress: ReadingProgress, fill: State<Floa
 private const val BookCoverAspectRatio = .69f
 
 @Composable
-private fun BookCard(book: Book, progress: ReadingProgress, favorite: Boolean, repository: BookRepository,
+private fun BookCard(book: Book, catalog: Catalog, progress: ReadingProgress, favorite: Boolean, repository: BookRepository,
     coverSize: PixelSize, coverIconSize: Dp, revision: Int, showFileType: Boolean, showFavoriteIcon: Boolean,
     managingFavorites: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, onFavorite: () -> Unit) {
     val managementLabel = stringResource(if (managingFavorites) R.string.exit_favorite_management else R.string.manage_favorites)
@@ -1077,6 +1078,7 @@ private fun BookCard(book: Book, progress: ReadingProgress, favorite: Boolean, r
                     Text(formatLabel, Modifier.padding(horizontal = 6.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall)
                 }
             }
+            Box(Modifier.align(Alignment.TopEnd)) { RateButton(book, catalog, true) }
             if (showFavoriteIcon) {
                 Box(Modifier.align(Alignment.BottomEnd).size(48.dp).clip(CircleShape)
                     .combinedClickable(
