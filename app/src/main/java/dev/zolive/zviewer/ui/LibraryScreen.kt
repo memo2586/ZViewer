@@ -558,221 +558,239 @@ private fun LibraryScreen(state: LibraryState, model: LibraryViewModel, active: 
     }
     val contentInset = 24.dp
     val actionInset = contentInset - 12.dp
-    val columns = state.settings.gridColumns
     val gridPadding = 20.dp
     val gridSpacing = 12.dp
     val window = LocalWindowInfo.current.containerSize
     val mediumWidth = with(LocalDensity.current) { window.width.toDp() >= 600.dp }
+    val compactWide = state.treeUri != null && with(LocalDensity.current) {
+        window.width > window.height && window.width.toDp() >= 560.dp && window.height.toDp() < 660.dp
+    }
     val useRail = with(LocalDensity.current) {
-        window.width.toDp() >= 840.dp && window.height.toDp() >= 480.dp
+        (compactWide || window.width.toDp() >= 840.dp) && window.height.toDp() >= 300.dp
     }
     BackHandler(enabled = active && (managingFavorites || searching)) {
         if (managingFavorites) changeFavoriteManagement(false)
         else closeSearch()
     }
-    LibraryScaffold(
-        useRail = useRail,
-        topBar = {
-            // 顶栏默认标题 / 操作区边距为 16 / 4 dp；图标在 48 dp 点击区内各留 12 dp。
-            TopAppBar(modifier = Modifier.padding(start = contentInset - 16.dp, end = actionInset - 4.dp), title = {
-                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.appTitle)
-            }, actions = {
-                if (state.treeUri != null) {
-                    LibraryActionIconButton(LibraryActionIcon.Search, active = active) {
-                        if (searching) closeSearch()
-                        else {
-                            requestSearchFocus = true
-                            searching = true
-                        }
-                    }
+    val globalActions: @Composable () -> Unit = {
+        if (state.treeUri != null) {
+            LibraryActionIconButton(LibraryActionIcon.Search, active = active) {
+                if (searching) closeSearch()
+                else {
+                    requestSearchFocus = true
+                    searching = true
                 }
-                SettingsIconButton(stringResource(R.string.settings), settingsIcon, active = active) {
-                    if (searching) {
-                        focusManager.clearFocus()
-                        keyboard?.hide()
-                    }
-                    changeFavoriteManagement(false)
-                    onSettings()
-                }
-            })
-        },
-        navigation = {
-            LibraryNavigation(useRail, mediumWidth, pagerState.currentPage) { index ->
-                pagerState.requestScrollToPage(index)
             }
-        },
-        floatingActionButton = {
-            LibraryActions(currentGrid, managingFavorites,
-                onExitManagement = { changeFavoriteManagement(false) })
-        },
-    ) {
-        val density = LocalDensity.current
-        val gridWidth = constraints.maxWidth - 2 * with(density) { gridPadding.roundToPx() }
-        val spacing = with(density) { gridSpacing.roundToPx() }
-        fun coverWidth(columnCount: Int): Int {
-            return ((gridWidth - (columnCount - 1) * spacing) / columnCount).coerceAtLeast(1)
         }
-        val coverWidthPx = coverWidth(columns)
-        val coverSize = remember(coverWidthPx) { PixelSize(coverWidthPx, (coverWidthPx / BookCoverAspectRatio).roundToInt()) }
-        val coverIconSize = 40.dp * (coverWidthPx.toFloat() / coverWidth(3))
-        Column(Modifier.fillMaxSize()) {
-            AnimatedVisibility(
-                visible = searching,
-                enter = expandVertically(tween(searchSpeed.duration(280), easing = FastOutSlowInEasing), expandFrom = Alignment.Top) +
-                    slideInVertically(tween(searchSpeed.duration(280), easing = FastOutSlowInEasing)) { -it / 4 } +
-                    fadeIn(tween(searchSpeed.duration(180))),
-                exit = shrinkVertically(tween(searchSpeed.duration(220), easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top) +
-                    slideOutVertically(tween(searchSpeed.duration(220), easing = FastOutSlowInEasing)) { -it / 4 } +
-                    fadeOut(tween(searchSpeed.duration(150)))
-            ) {
-                TextSelectionHaptics {
-                    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth()
-                        .padding(horizontal = contentInset, vertical = 8.dp).focusRequester(searchFocus),
-                        placeholder = { Text(stringResource(R.string.search_title)) }, leadingIcon = { Icon(painterResource(R.drawable.ic_symbol_search), null) },
-                        trailingIcon = { IconButton(onClick = ::closeSearch) { Icon(painterResource(R.drawable.ic_symbol_close), stringResource(R.string.close_search)) } },
-                        shape = RoundedCornerShape(28.dp), singleLine = true)
-                    LaunchedEffect(searching, requestSearchFocus, active) {
-                        if (searching && requestSearchFocus && active) {
-                            searchFocus.requestFocus()
-                            keyboard?.show()
-                            requestSearchFocus = false
-                        }
-                    }
-                }
+        SettingsIconButton(stringResource(R.string.settings), settingsIcon, active = active) {
+            if (searching) {
+                focusManager.clearFocus()
+                keyboard?.hide()
             }
-            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize().testTag("library-pager"),
-                flingBehavior = pageFlingBehavior(pagerState, animationSpeed(AnimationEffect.LibraryPaging)),
-                key = { it }) { pageIndex ->
-                val tab = tabs[pageIndex]
-                var sortMenu by remember { mutableStateOf(false) }
-                val filterOptions = libraryFilterOptions(tab)
-                val selectedFilter = LibraryFilter.entries[filterIndex].forTab(tab)
-                val books = remember(state.books, state.favorites, state.progress, tab, query, selectedFilter, sort) {
-                    state.books.filter { book ->
-                        val progress = state.progress[book.id] ?: ReadingProgress()
-                        val matchesTab = when (tab) {
-                            LibraryTab.Library -> true
-                            LibraryTab.Favorites -> book.id in state.favorites
-                            LibraryTab.Recent -> progress.updated > 0
-                        }
-                        val matchesFilter = when (selectedFilter) {
-                            LibraryFilter.All -> true
-                            LibraryFilter.InProgress -> progress.updated > 0 && progress.fraction < 1f
-                            LibraryFilter.Unread -> progress.updated == 0L
-                            LibraryFilter.Read -> progress.total > 0 && progress.fraction >= 1f
-                        }
-                        matchesTab && matchesFilter && book.title.contains(query, ignoreCase = true)
-                    }.let { filtered ->
-                        when {
-                            tab == LibraryTab.Recent || sort == 2 -> filtered.sortedByDescending { state.progress[it.id]?.updated ?: 0 }
-                            sort == 1 -> filtered.sortedByDescending { it.modified }
-                            else -> filtered
+            changeFavoriteManagement(false)
+            onSettings()
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        LibraryScaffold(
+            useRail = useRail,
+            topBar = {
+                // 顶栏默认标题 / 操作区边距为 16 / 4 dp；图标在 48 dp 点击区内各留 12 dp。
+                if (!compactWide) TopAppBar(modifier = Modifier.padding(start = contentInset - 16.dp, end = actionInset - 4.dp), title = {
+                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.appTitle)
+                }, actions = {
+                    globalActions()
+                })
+            },
+            navigation = {
+                LibraryNavigation(useRail, mediumWidth, pagerState.currentPage) { index ->
+                    pagerState.requestScrollToPage(index)
+                }
+            },
+            floatingActionButton = {
+                LibraryActions(currentGrid, managingFavorites,
+                    onExitManagement = { changeFavoriteManagement(false) })
+            },
+        ) {
+            val density = LocalDensity.current
+            val gridWidth = constraints.maxWidth - 2 * with(density) { gridPadding.roundToPx() }
+            val spacing = with(density) { gridSpacing.roundToPx() }
+            fun coverWidth(columnCount: Int): Int {
+                return ((gridWidth - (columnCount - 1) * spacing) / columnCount).coerceAtLeast(1)
+            }
+            val targetWidth = if (maxWidth > maxHeight) (maxHeight.value * .26f).coerceIn(108f, 150f) else 152f
+            val columns = if (mediumWidth || compactWide)
+                maxOf(state.settings.gridColumns, kotlin.math.ceil(maxWidth.value / targetWidth).toInt())
+            else state.settings.gridColumns
+            val coverWidthPx = coverWidth(columns)
+            val coverSize = remember(coverWidthPx) { PixelSize(coverWidthPx, (coverWidthPx / BookCoverAspectRatio).roundToInt()) }
+            val coverIconSize = with(density) { (coverWidthPx / 3).toDp().coerceIn(24.dp, 48.dp) }
+            Column(Modifier.fillMaxSize()) {
+                AnimatedVisibility(
+                    visible = searching,
+                    enter = expandVertically(tween(searchSpeed.duration(280), easing = FastOutSlowInEasing), expandFrom = Alignment.Top) +
+                        slideInVertically(tween(searchSpeed.duration(280), easing = FastOutSlowInEasing)) { -it / 4 } +
+                        fadeIn(tween(searchSpeed.duration(180))),
+                    exit = shrinkVertically(tween(searchSpeed.duration(220), easing = FastOutSlowInEasing), shrinkTowards = Alignment.Top) +
+                        slideOutVertically(tween(searchSpeed.duration(220), easing = FastOutSlowInEasing)) { -it / 4 } +
+                        fadeOut(tween(searchSpeed.duration(150)))
+                ) {
+                    TextSelectionHaptics {
+                        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth()
+                            .padding(horizontal = contentInset, vertical = 8.dp).focusRequester(searchFocus),
+                            placeholder = { Text(stringResource(R.string.search_title)) }, leadingIcon = { Icon(painterResource(R.drawable.ic_symbol_search), null) },
+                            trailingIcon = { IconButton(onClick = ::closeSearch) { Icon(painterResource(R.drawable.ic_symbol_close), stringResource(R.string.close_search)) } },
+                            shape = RoundedCornerShape(28.dp), singleLine = true)
+                        LaunchedEffect(searching, requestSearchFocus, active) {
+                            if (searching && requestSearchFocus && active) {
+                                searchFocus.requestFocus()
+                                keyboard?.show()
+                                requestSearchFocus = false
+                            }
                         }
                     }
                 }
-                val hasFavorites = state.books.any { it.id in state.favorites }
-                val hasRecent = state.books.any { (state.progress[it.id]?.updated ?: 0L) > 0L }
-                val pageModifier = Modifier.fillMaxSize()
-                    .then(if (pagerState.currentPage != pageIndex) Modifier.clearAndSetSemantics {} else Modifier)
-                if (state.treeUri == null) {
-                    Box(pageModifier) { WelcomeScreen(onChooseLibrary, canImportSettings, onImportSettings) }
-                } else {
-                    Layout(modifier = pageModifier, content = {
-                        Column {
-                            Row(Modifier.fillMaxWidth().padding(start = contentInset, end = actionInset, top = 14.dp, bottom = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(stringResource(tab.title), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-                                    Text(pluralStringResource(R.plurals.comic_count, books.size, books.size), Modifier.padding(top = 5.dp),
-                                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize().testTag("library-pager"),
+                    flingBehavior = pageFlingBehavior(pagerState, animationSpeed(AnimationEffect.LibraryPaging)),
+                    key = { it }) { pageIndex ->
+                    val tab = tabs[pageIndex]
+                    var sortMenu by remember { mutableStateOf(false) }
+                    val filterOptions = libraryFilterOptions(tab)
+                    val selectedFilter = LibraryFilter.entries[filterIndex].forTab(tab)
+                    val books = remember(state.books, state.favorites, state.progress, tab, query, selectedFilter, sort) {
+                        state.books.filter { book ->
+                            val progress = state.progress[book.id] ?: ReadingProgress()
+                            val matchesTab = when (tab) {
+                                LibraryTab.Library -> true
+                                LibraryTab.Favorites -> book.id in state.favorites
+                                LibraryTab.Recent -> progress.updated > 0
+                            }
+                            val matchesFilter = when (selectedFilter) {
+                                LibraryFilter.All -> true
+                                LibraryFilter.InProgress -> progress.updated > 0 && progress.fraction < 1f
+                                LibraryFilter.Unread -> progress.updated == 0L
+                                LibraryFilter.Read -> progress.total > 0 && progress.fraction >= 1f
+                            }
+                            matchesTab && matchesFilter && book.title.contains(query, ignoreCase = true)
+                        }.let { filtered ->
+                            when {
+                                tab == LibraryTab.Recent || sort == 2 -> filtered.sortedByDescending { state.progress[it.id]?.updated ?: 0 }
+                                sort == 1 -> filtered.sortedByDescending { it.modified }
+                                else -> filtered
+                            }
+                        }
+                    }
+                    val hasFavorites = state.books.any { it.id in state.favorites }
+                    val hasRecent = state.books.any { (state.progress[it.id]?.updated ?: 0L) > 0L }
+                    val pageModifier = Modifier.fillMaxSize()
+                        .then(if (pagerState.currentPage != pageIndex) Modifier.clearAndSetSemantics {} else Modifier)
+                    if (state.treeUri == null) {
+                        Box(pageModifier) { WelcomeScreen(onChooseLibrary, canImportSettings, onImportSettings) }
+                    } else {
+                        Layout(modifier = pageModifier, content = {
+                            val statusFilters: @Composable () -> Unit = {
+                                LibraryFilters(filterOptions, selectedFilter, contentInset) {
+                                    if (it != selectedFilter) menuHaptic(HapticFeedbackConstantsCompat.SEGMENT_TICK)
+                                    filterIndex = it.ordinal
                                 }
-                                LibraryActionIconButton(LibraryActionIcon.Refresh, enabled = !state.scanning, active = active) {
-                                    changeFavoriteManagement(false)
-                                    model.refresh()
-                                }
-                                EndAlignedDropdownMenu(
-                                    expanded = sortMenu,
-                                    onDismissRequest = { sortMenu = false },
-                                    anchor = {
-                                        LibraryActionIconButton(LibraryActionIcon.Sort, active = active) {
-                                            sortMenu = true
-                                        }
-                                    },
-                                ) {
-                                    listOf(stringResource(R.string.sort_by_name), stringResource(R.string.sort_modified), stringResource(R.string.recent_reads)).forEachIndexed { index, label ->
-                                        DropdownMenuItem(text = { Text(label) }, onClick = {
-                                            sortMenu = false
-                                            if (sort != index) {
-                                                sort = index
-                                                menuHaptic(HapticFeedbackConstantsCompat.SEGMENT_TICK)
+                            }
+                            Column {
+                                Row(Modifier.fillMaxWidth().padding(start = if (compactWide) 0.dp else contentInset,
+                                    end = actionInset, top = if (compactWide) 0.dp else 14.dp, bottom = if (compactWide) 0.dp else 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    if (compactWide) {
+                                        Box(Modifier.weight(1f)) { statusFilters() }
+                                    } else Column(Modifier.weight(1f)) {
+                                        Text(stringResource(tab.title), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+                                        Text(pluralStringResource(R.plurals.comic_count, books.size, books.size), Modifier.padding(top = 5.dp),
+                                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    LibraryActionIconButton(LibraryActionIcon.Refresh, enabled = !state.scanning, active = active) {
+                                        changeFavoriteManagement(false)
+                                        model.refresh()
+                                    }
+                                    EndAlignedDropdownMenu(
+                                        expanded = sortMenu,
+                                        onDismissRequest = { sortMenu = false },
+                                        anchor = {
+                                            LibraryActionIconButton(LibraryActionIcon.Sort, active = active) {
+                                                sortMenu = true
                                             }
                                         },
-                                            trailingIcon = { if (sort == index) Icon(painterResource(R.drawable.ic_symbol_check), null) })
+                                    ) {
+                                        listOf(stringResource(R.string.sort_by_name), stringResource(R.string.sort_modified), stringResource(R.string.recent_reads)).forEachIndexed { index, label ->
+                                            DropdownMenuItem(text = { Text(label) }, onClick = {
+                                                sortMenu = false
+                                                if (sort != index) {
+                                                    sort = index
+                                                    menuHaptic(HapticFeedbackConstantsCompat.SEGMENT_TICK)
+                                                }
+                                            },
+                                                trailingIcon = { if (sort == index) Icon(painterResource(R.drawable.ic_symbol_check), null) })
+                                        }
                                     }
+                                    if (compactWide) globalActions()
+                                }
+                                if (!compactWide) statusFilters()
+                            }
+                            LazyVerticalGrid(columns = GridCells.Fixed(columns),
+                                state = gridStates[pageIndex], modifier = Modifier.fillMaxSize().testTag("library-grid-$pageIndex"),
+                                contentPadding = PaddingValues(gridPadding, 12.dp, gridPadding, 88.dp),
+                                horizontalArrangement = Arrangement.spacedBy(gridSpacing), verticalArrangement = Arrangement.spacedBy(if (compactWide) 10.dp else 22.dp)) {
+                                val recent = if (tab == LibraryTab.Library && query.isEmpty() && selectedFilter == LibraryFilter.All) books
+                                    .filter { (state.progress[it.id]?.updated ?: 0) > 0 && (state.progress[it.id]?.fraction ?: 0f) < 1f }
+                                    .maxByOrNull { state.progress[it.id]?.updated ?: 0 } else null
+                                if (recent != null) item(span = { GridItemSpan(if (compactWide) 2 else maxLineSpan) }) {
+                                    val fill = continueMotion?.takeIf { it.bookId == recent.id }?.icon?.asState()
+                                    ContinueCard(recent, state.progress.getValue(recent.id), fill, onClick = { onContinue(recent) })
+                                }
+                                items(books, key = { it.id }) { book ->
+                                    BookCard(book, state.progress[book.id] ?: ReadingProgress(), book.id in state.favorites,
+                                        model.repository, coverSize, coverIconSize, state.coverRevision, state.settings.showFileType,
+                                        showFavoriteIcon = state.settings.showFavoriteIcon || managingFavorites,
+                                        managingFavorites = managingFavorites,
+                                        onClick = {
+                                            if (managingFavorites) toggleFavorite(book) else model.open(book)
+                                        },
+                                        onLongClick = { changeFavoriteManagement(!managingFavorites) },
+                                        onFavorite = { toggleFavorite(book) })
                                 }
                             }
-                            LibraryFilters(filterOptions, selectedFilter, contentInset) {
-                                if (it != selectedFilter) menuHaptic(HapticFeedbackConstantsCompat.SEGMENT_TICK)
-                                filterIndex = it.ordinal
-                            }
-                        }
-                        LazyVerticalGrid(columns = GridCells.Fixed(columns),
-                            state = gridStates[pageIndex], modifier = Modifier.fillMaxSize().testTag("library-grid-$pageIndex"),
-                            contentPadding = PaddingValues(gridPadding, 12.dp, gridPadding, 88.dp),
-                            horizontalArrangement = Arrangement.spacedBy(gridSpacing), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-                            val recent = if (tab == LibraryTab.Library && query.isEmpty() && selectedFilter == LibraryFilter.All) books
-                                .filter { (state.progress[it.id]?.updated ?: 0) > 0 && (state.progress[it.id]?.fraction ?: 0f) < 1f }
-                                .maxByOrNull { state.progress[it.id]?.updated ?: 0 } else null
-                            if (recent != null) item(span = { GridItemSpan(maxLineSpan) }) {
-                                val fill = continueMotion?.takeIf { it.bookId == recent.id }?.icon?.asState()
-                                ContinueCard(recent, state.progress.getValue(recent.id), fill, onClick = { onContinue(recent) })
-                            }
-                            items(books, key = { it.id }) { book ->
-                                BookCard(book, state.progress[book.id] ?: ReadingProgress(), book.id in state.favorites,
-                                    model.repository, coverSize, coverIconSize, state.coverRevision, state.settings.showFileType,
-                                    showFavoriteIcon = state.settings.showFavoriteIcon || managingFavorites,
-                                    managingFavorites = managingFavorites,
-                                    onClick = {
-                                        if (managingFavorites) toggleFavorite(book) else model.open(book)
+                            if (books.isEmpty()) {
+                                EmptyLibrary(
+                                    icon = when (tab) {
+                                        LibraryTab.Library -> LibraryFillIcon.Book.outline
+                                        LibraryTab.Favorites -> LibraryFillIcon.Bookmark.outline
+                                        LibraryTab.Recent -> R.drawable.ic_symbol_history
                                     },
-                                    onLongClick = { changeFavoriteManagement(!managingFavorites) },
-                                    onFavorite = { toggleFavorite(book) })
+                                    scanning = state.scanning,
+                                    directoryEmpty = state.books.isEmpty(),
+                                    onChooseLibrary = onChooseLibrary,
+                                    emptyTitle = when {
+                                        tab == LibraryTab.Favorites && !hasFavorites -> stringResource(R.string.no_favorites)
+                                        tab == LibraryTab.Recent && !hasRecent -> stringResource(R.string.no_recent_reads)
+                                        else -> null
+                                    },
+                                    emptyDescription = when {
+                                        tab == LibraryTab.Favorites && !hasFavorites -> stringResource(R.string.favorite_management_hint)
+                                        tab == LibraryTab.Recent && !hasRecent -> stringResource(R.string.start_reading_hint)
+                                        else -> null
+                                    }
+                                )
                             }
-                        }
-                        if (books.isEmpty()) {
-                            EmptyLibrary(
-                                icon = when (tab) {
-                                    LibraryTab.Library -> LibraryFillIcon.Book.outline
-                                    LibraryTab.Favorites -> LibraryFillIcon.Bookmark.outline
-                                    LibraryTab.Recent -> R.drawable.ic_symbol_history
-                                },
-                                scanning = state.scanning,
-                                directoryEmpty = state.books.isEmpty(),
-                                onChooseLibrary = onChooseLibrary,
-                                emptyTitle = when {
-                                    tab == LibraryTab.Favorites && !hasFavorites -> stringResource(R.string.no_favorites)
-                                    tab == LibraryTab.Recent && !hasRecent -> stringResource(R.string.no_recent_reads)
-                                    else -> null
-                                },
-                                emptyDescription = when {
-                                    tab == LibraryTab.Favorites && !hasFavorites -> stringResource(R.string.favorite_management_hint)
-                                    tab == LibraryTab.Recent && !hasRecent -> stringResource(R.string.start_reading_hint)
-                                    else -> null
-                                }
-                            )
-                        }
-                    }) { measurables, constraints ->
-                        val looseHeight = constraints.copy(minHeight = 0)
-                        val header = measurables[0].measure(looseHeight)
-                        val grid = measurables[1].measure(looseHeight.copy(maxHeight = constraints.maxHeight - header.height))
-                        // 空状态图标以分页视口为基准，说明文字高度不影响位置。
-                        val iconTop = (constraints.maxHeight - EmptyLibraryIconSize.roundToPx()) / 2
-                        val emptyTop = maxOf(header.height, iconTop)
-                        val empty = measurables.getOrNull(2)?.measure(looseHeight.copy(maxHeight = constraints.maxHeight - emptyTop))
-                        layout(constraints.maxWidth, constraints.maxHeight) {
-                            header.placeRelative(0, 0)
-                            grid.placeRelative(0, header.height)
-                            empty?.placeRelative(0, emptyTop)
+                        }) { measurables, constraints ->
+                            val looseHeight = constraints.copy(minHeight = 0)
+                            val header = measurables[0].measure(looseHeight)
+                            val grid = measurables[1].measure(looseHeight.copy(maxHeight = constraints.maxHeight - header.height))
+                            // 空状态图标以分页视口为基准，说明文字高度不影响位置。
+                            val iconTop = (constraints.maxHeight - EmptyLibraryIconSize.roundToPx()) / 2
+                            val emptyTop = maxOf(header.height, iconTop)
+                            val empty = measurables.getOrNull(2)?.measure(looseHeight.copy(maxHeight = constraints.maxHeight - emptyTop))
+                            layout(constraints.maxWidth, constraints.maxHeight) {
+                                header.placeRelative(0, 0)
+                                grid.placeRelative(0, header.height)
+                                empty?.placeRelative(0, emptyTop)
+                            }
                         }
                     }
                 }
